@@ -1,6 +1,6 @@
 # DrapeIQ — Smart Virtual Try-On & Fit Intelligence Studio
 
-**Live Demo:** https://drapeiq-atelier.vercel.app/ · **Repository:** https://github.com/MIGHTYLUV/drapeiq-atelier
+**Live Demo:** https://drapeiq-atelier.vercel.app/ · **Video:** https://youtu.be/BKunYnpj0z0 · **Repository:** https://github.com/MIGHTYLUV/drapeiq-atelier
 
 Built for **HackTheFashion Global'26** (Track: **Try-On Commerce** with **Styling & Wardrobe** lookbook support).
 
