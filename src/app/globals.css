@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f7f4ee;
+  --surface: #ffffff;
+  --surface-muted: #efeae0;
+  --ink: #141311;
+  --ink-muted: #5b564e;
+  --border: #e1dacd;
+  --accent: #174034;
+  --accent-hover: #0f2f26;
+  --accent-soft: #e6f0ec;
+  --radius-card: 16px;
+  --radius-inner: 10px;
+  --shadow-card: 0 1px 2px rgba(20, 19, 17, 0.04), 0 8px 24px -16px rgba(20, 19, 17, 0.14);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(rgba(20, 19, 17, 0.03) 1px, transparent 0);
+  background-size: 20px 20px;
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.studio-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.studio-pill {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type="range"].compare-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+input[type="range"].compare-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
