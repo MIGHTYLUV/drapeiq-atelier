@@ -34,6 +34,8 @@ import {
 import { CompareSlider } from "./CompareSlider";
 import { QualityChecklist } from "./QualityChecklist";
 import { CameraModal } from "./CameraModal";
+import { BagDrawer, type BagItem } from "./BagDrawer";
+import { LookCompareModal } from "./LookCompareModal";
 
 interface TelemetrySnapshot {
   liveStarts: number;
@@ -70,19 +72,15 @@ interface LookbookEntry {
   createdAt: number;
 }
 
-interface BagItem {
-  id: string;
-  garmentName: string;
-  size: string;
-  priceUsd: number;
-  matchScore: number;
-}
-
 interface ActiveError {
   code?: string;
   message: string;
   hint?: string;
 }
+
+const LOOKBOOK_STORAGE_KEY = "drapeiq_lookbook_v1";
+const BAG_STORAGE_KEY = "drapeiq_bag_v1";
+const CATEGORY_FILTERS = ["all", "outerwear", "top", "formal", "ethnic", "knitwear"] as const;
 
 async function presetUrlToJpegFile(url: string, fileName: string): Promise<File> {
   const res = await fetch(url);
@@ -134,6 +132,9 @@ export function DrapeStudio() {
 
   // Try-on execution state
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [bagOpen, setBagOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<(typeof CATEGORY_FILTERS)[number]>("all");
   const [selectedSize, setSelectedSize] = useState("M");
   const [bag, setBag] = useState<BagItem[]>([]);
   const [bagNotice, setBagNotice] = useState<string | null>(null);
@@ -147,6 +148,14 @@ export function DrapeStudio() {
   const selectedPreset: GarmentPreset = useMemo(
     () => GARMENT_PRESETS.find((g) => g.id === selectedPresetId) || GARMENT_PRESETS[0],
     [selectedPresetId]
+  );
+
+  const filteredPresets = useMemo(
+    () =>
+      categoryFilter === "all"
+        ? GARMENT_PRESETS
+        : GARMENT_PRESETS.filter((g) => g.category === categoryFilter),
+    [categoryFilter]
   );
 
   const fitAnalysis = useMemo(() => {
@@ -186,7 +195,42 @@ export function DrapeStudio() {
 
   useEffect(() => {
     refreshAccount();
+    try {
+      const savedBag = localStorage.getItem(BAG_STORAGE_KEY);
+      if (savedBag) setBag(JSON.parse(savedBag) as BagItem[]);
+      const savedLooks = localStorage.getItem(LOOKBOOK_STORAGE_KEY);
+      if (savedLooks) {
+        const parsed = JSON.parse(savedLooks) as LookbookEntry[];
+        const fresh = parsed.filter(
+          (l) =>
+            Date.now() - l.createdAt < 20 * 60 * 60 * 1000 &&
+            l.afterUrl.startsWith("https://")
+        );
+        setLookbook(fresh);
+      }
+    } catch {
+      // Ignore corrupt localStorage entries
+    }
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bag));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [bag]);
+
+  useEffect(() => {
+    try {
+      const persistable = lookbook
+        .filter((l) => l.afterUrl.startsWith("https://"))
+        .map((l) => ({ ...l, beforeUrl: l.beforeUrl.startsWith("https://") ? l.beforeUrl : "/samples/demo-model.jpg" }));
+      localStorage.setItem(LOOKBOOK_STORAGE_KEY, JSON.stringify(persistable));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [lookbook]);
 
   useEffect(() => {
     if (!running) return;
@@ -555,6 +599,7 @@ export function DrapeStudio() {
       size: selectedSize,
       priceUsd: price,
       matchScore: activeResult.matchScore,
+      returnRiskPct: activeResult.returnRiskPct,
     };
     setBag((prev) => {
       const exists = prev.some((p) => p.id === item.id);
@@ -627,10 +672,15 @@ export function DrapeStudio() {
               Cache hits: {account.telemetry.cacheHits}
             </span>
 
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#e1dacd] bg-white px-2.5 py-1 font-medium text-[#141311]">
+            <button
+              type="button"
+              onClick={() => setBagOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-[#e1dacd] bg-white px-2.5 py-1 font-medium text-[#141311] hover:border-[#174034] hover:bg-[#e6f0ec]/40 transition"
+              title="Open Atelier Bag"
+            >
               <ShoppingBag className="h-3.5 w-3.5 text-[#174034]" />
               Bag: {bag.length}
-            </span>
+            </button>
 
             <button
               type="button"
@@ -964,8 +1014,25 @@ export function DrapeStudio() {
             </div>
 
             {garmentMode === "preset" ? (
-              <div className="grid grid-cols-2 gap-2.5">
-                {GARMENT_PRESETS.map((g) => {
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap gap-1">
+                  {CATEGORY_FILTERS.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategoryFilter(cat)}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize transition ${
+                        categoryFilter === cat
+                          ? "border-[#174034] bg-[#174034] text-white"
+                          : "border-[#e1dacd] bg-[#faf8f4] text-[#5b564e] hover:text-[#141311]"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {filteredPresets.map((g) => {
                   const active = g.id === selectedPresetId;
                   return (
                     <button
@@ -994,6 +1061,7 @@ export function DrapeStudio() {
                     </button>
                   );
                 })}
+                </div>
               </div>
             ) : (
               <div className="space-y-3">
@@ -1127,16 +1195,27 @@ export function DrapeStudio() {
               <Bookmark className="h-4 w-4 text-[#1c4d3e]" />
               <h2 className="text-sm font-semibold">Saved Lookbook ({lookbook.length})</h2>
             </div>
-            {lookbook.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setLookbook([])}
-                className="inline-flex items-center gap-1 text-xs text-[#5c5851] hover:text-red-700 transition"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Clear
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {lookbook.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#174034] bg-[#e6f0ec] px-2.5 py-1 text-xs font-medium text-[#174034] hover:bg-[#d6e8e0] transition"
+                >
+                  Compare Top 2
+                </button>
+              )}
+              {lookbook.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setLookbook([])}
+                  className="inline-flex items-center gap-1 text-xs text-[#5c5851] hover:text-red-700 transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
 
           {lookbook.length === 0 ? (
@@ -1181,6 +1260,24 @@ export function DrapeStudio() {
         open={cameraOpen}
         onClose={() => setCameraOpen(false)}
         onCapture={(file) => handlePersonUpload(file)}
+      />
+
+      <BagDrawer
+        open={bagOpen}
+        items={bag}
+        onClose={() => setBagOpen(false)}
+        onRemove={(id) => setBag((prev) => prev.filter((item) => item.id !== id))}
+        onClear={() => setBag([])}
+      />
+
+      <LookCompareModal
+        open={compareOpen}
+        looks={lookbook.slice(0, 2)}
+        onClose={() => setCompareOpen(false)}
+        onSelectWinner={(look) => {
+          const match = lookbook.find((item) => item.id === look.id);
+          if (match) setActiveResult(match);
+        }}
       />
     </div>
   );
