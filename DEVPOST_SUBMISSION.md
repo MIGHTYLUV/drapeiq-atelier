@@ -2,6 +2,9 @@
 
 *(Written for HackTheFashion Global'26. Track: Try-On Commerce, with Styling & Wardrobe lookbook support.)*
 
+- **Live Demo URL:** https://drapeiq-atelier.vercel.app/
+- **GitHub Repository URL:** https://github.com/MIGHTYLUV/drapeiq-atelier
+
 ---
 
 ## Title
